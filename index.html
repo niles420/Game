@@ -1,0 +1,1687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Jelly Snake Shooter - Neon Edition</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap');
+
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: radial-gradient(ellipse at center, #0f0c29, #302b63, #24243e);
+    background-attachment: fixed;
+    color: #fff;
+    font-family: 'Orbitron', monospace;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+    position: relative;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background:
+      repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0, 255, 255, 0.03) 2px,
+        rgba(0, 255, 255, 0.03) 4px
+      );
+    pointer-events: none;
+    z-index: 1000;
+    animation: scanlines 8s linear infinite;
+  }
+
+  @keyframes scanlines {
+    0% { transform: translateY(0); }
+    100% { transform: translateY(4px); }
+  }
+
+  #gameContainer {
+    position: relative;
+    border: 3px solid #00ffff;
+    border-radius: 20px;
+    background: rgba(0, 0, 0, 0.8);
+    box-shadow:
+      0 0 60px rgba(0, 255, 255, 0.6),
+      inset 0 0 60px rgba(0, 255, 255, 0.1);
+    overflow: hidden;
+    animation: containerGlow 3s ease-in-out infinite alternate;
+  }
+
+  @keyframes containerGlow {
+    0% { box-shadow: 0 0 60px rgba(0, 255, 255, 0.6), inset 0 0 60px rgba(0, 255, 255, 0.1); }
+    100% { box-shadow: 0 0 80px rgba(0, 255, 255, 0.8), inset 0 0 80px rgba(0, 255, 255, 0.15); }
+  }
+
+  #gameCanvas {
+    display: block;
+    border-radius: 17px;
+    image-rendering: optimizeQuality;
+  }
+
+  #ui {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    background: linear-gradient(135deg, rgba(15, 12, 41, 0.95), rgba(48, 43, 99, 0.95));
+    padding: 20px;
+    border-radius: 15px;
+    border: 2px solid rgba(0, 255, 255, 0.5);
+    backdrop-filter: blur(20px);
+    box-shadow:
+      0 8px 32px rgba(0, 0, 0, 0.5),
+      inset 0 0 20px rgba(0, 255, 255, 0.1);
+    user-select: none;
+    min-width: 220px;
+  }
+
+  h3 {
+    margin: 0 0 15px 0;
+    color: #00ffff;
+    font-size: 20px;
+    font-weight: 900;
+    text-shadow:
+      0 0 10px rgba(0, 255, 255, 0.8),
+      0 0 20px rgba(0, 255, 255, 0.5),
+      0 0 30px rgba(0, 255, 255, 0.3);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .stat {
+    color: #b3d9ff;
+    margin: 8px 0;
+    font-size: 14px;
+    font-weight: 700;
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .stat-value {
+    color: #00ffff;
+    font-weight: 900;
+    text-shadow: 0 0 8px rgba(0, 255, 255, 0.8);
+  }
+
+  .health-bar {
+    width: 100%;
+    height: 12px;
+    background: rgba(0, 0, 0, 0.5);
+    border-radius: 6px;
+    margin: 8px 0;
+    overflow: hidden;
+    border: 1px solid rgba(0, 255, 255, 0.3);
+    box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.5);
+  }
+
+  .health-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #ff0080, #ff0080 30%, #00ffff 60%, #00ff88);
+    transition: width 0.3s ease;
+    box-shadow: 0 0 15px rgba(0, 255, 255, 0.8);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .health-fill::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+    animation: healthShine 2s linear infinite;
+  }
+
+  @keyframes healthShine {
+    0% { left: -100%; }
+    100% { left: 200%; }
+  }
+
+  .controls {
+    font-size: 11px;
+    color: #6699cc;
+    margin-top: 12px;
+    line-height: 1.5;
+    padding-top: 10px;
+    border-top: 1px solid rgba(0, 255, 255, 0.2);
+  }
+
+  #gameOver {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0.8);
+    background: linear-gradient(135deg, rgba(15, 12, 41, 0.98), rgba(48, 43, 99, 0.98));
+    padding: 40px;
+    border-radius: 20px;
+    border: 3px solid #00ffff;
+    text-align: center;
+    display: none;
+    backdrop-filter: blur(30px);
+    box-shadow:
+      0 0 80px rgba(0, 255, 255, 0.6),
+      inset 0 0 40px rgba(0, 255, 255, 0.1);
+    user-select: none;
+    animation: gameOverAppear 0.3s ease-out forwards;
+  }
+
+  @keyframes gameOverAppear {
+    to { transform: translate(-50%, -50%) scale(1); }
+  }
+
+  #gameOver h2 {
+    color: #ff0080;
+    font-size: 48px;
+    font-weight: 900;
+    text-shadow:
+      0 0 20px rgba(255, 0, 128, 0.8),
+      0 0 40px rgba(255, 0, 128, 0.5);
+    margin-bottom: 20px;
+    letter-spacing: 3px;
+  }
+
+  button {
+    background: linear-gradient(135deg, #00ffff, #0088cc);
+    color: #000;
+    border: 2px solid #00ffff;
+    padding: 12px 30px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-weight: 900;
+    font-family: 'Orbitron', monospace;
+    margin: 10px;
+    font-size: 16px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    transition: all 0.3s ease;
+    box-shadow:
+      0 0 20px rgba(0, 255, 255, 0.5),
+      inset 0 0 20px rgba(255, 255, 255, 0.2);
+    position: relative;
+    overflow: hidden;
+  }
+
+  button::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 0;
+    height: 0;
+    background: rgba(255, 255, 255, 0.5);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    transition: width 0.6s, height 0.6s;
+  }
+
+  button:hover::before {
+    width: 300px;
+    height: 300px;
+  }
+
+  button:hover {
+    background: linear-gradient(135deg, #00ffff, #00aaff);
+    box-shadow:
+      0 0 40px rgba(0, 255, 255, 0.9),
+      inset 0 0 30px rgba(255, 255, 255, 0.3);
+    transform: translateY(-2px);
+  }
+
+  button:active {
+    transform: translateY(0);
+  }
+
+  .wave-indicator {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 120px;
+    font-weight: 900;
+    color: #00ffff;
+    text-shadow:
+      0 0 40px rgba(0, 255, 255, 1),
+      0 0 80px rgba(0, 255, 255, 0.8);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 100;
+  }
+
+  @keyframes waveAnnounce {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+    50% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
+  }
+</style>
+</head>
+<body>
+<div id="gameContainer">
+  <canvas id="gameCanvas" width="1600" height="900"></canvas>
+  <div id="ui">
+    <h3>⚡ Neon Snake ⚡</h3>
+    <div class="stat">
+      <span>Score</span>
+      <span class="stat-value" id="score">0</span>
+    </div>
+    <div class="stat">
+      <span>Food</span>
+      <span class="stat-value"><span id="foodEaten">0</span> / 2</span>
+    </div>
+    <div class="stat">
+      <span>Length</span>
+      <span class="stat-value"><span id="bodyParts">5</span> / 10</span>
+    </div>
+    <div class="stat">
+      <span>Wave</span>
+      <span class="stat-value" id="wave">1</span>
+    </div>
+    <div class="stat" style="display: block; margin-top: 10px;">
+      <span>Health</span>
+      <div class="health-bar"><div class="health-fill" id="healthBar" style="width: 100%"></div></div>
+    </div>
+    <div class="controls">
+      <strong>WASD</strong> - Move Snake<br>
+      <strong>Mouse</strong> - Aim Direction<br>
+      <strong>Click/Space</strong> - Shoot<br>
+      <strong>P</strong> - Pause Game
+    </div>
+    <button onclick="togglePause()">⏸ Pause</button>
+  </div>
+  <div id="gameOver">
+    <h2>GAME OVER</h2>
+    <div class="stat" style="font-size: 18px; justify-content: center; margin: 15px 0;">
+      <span>Final Score: <span class="stat-value" id="finalScore">0</span></span>
+    </div>
+    <div class="stat" style="font-size: 16px; justify-content: center; margin: 10px 0;">
+      <span>Max Length: <span class="stat-value" id="maxLength">0</span></span>
+    </div>
+    <button onclick="restartGame()">🔄 Play Again</button>
+  </div>
+  <div class="wave-indicator" id="waveIndicator"></div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const dpr = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = 1600 * dpr;
+canvas.height = 900 * dpr;
+canvas.style.width = '1600px';
+canvas.style.height = '900px';
+ctx.scale(dpr, dpr);
+ctx.imageSmoothingEnabled = true;
+ctx.imageSmoothingQuality = 'high';
+
+// Enhanced backdrop system with modern cyberpunk aesthetics
+const backdropNames = ['neon_city', 'cyber_grid', 'digital_ocean', 'matrix_rain', 'synthwave', 'space_nebula'];
+const backdrops = {};
+let loadedBackdrops = 0;
+let currentBackdropName = null;
+
+function createBackdropCanvas(name) {
+  const c = document.createElement('canvas');
+  c.width = 1600;
+  c.height = 900;
+  const ctxOff = c.getContext('2d');
+
+  switch(name) {
+    case 'neon_city':
+      // Cyberpunk city skyline
+      const gradNC = ctxOff.createLinearGradient(0, 0, 0, 900);
+      gradNC.addColorStop(0, '#0a0015');
+      gradNC.addColorStop(0.5, '#1a0033');
+      gradNC.addColorStop(1, '#2d0052');
+      ctxOff.fillStyle = gradNC;
+      ctxOff.fillRect(0, 0, 1600, 900);
+
+      // Buildings
+      for(let i = 0; i < 20; i++) {
+        const buildingX = i * 85;
+        const buildingHeight = 300 + Math.random() * 400;
+        const buildingWidth = 70;
+
+        const buildingGrad = ctxOff.createLinearGradient(buildingX, 900 - buildingHeight, buildingX + buildingWidth, 900);
+        buildingGrad.addColorStop(0, '#1a0033');
+        buildingGrad.addColorStop(1, '#000011');
+        ctxOff.fillStyle = buildingGrad;
+        ctxOff.fillRect(buildingX, 900 - buildingHeight, buildingWidth, buildingHeight);
+
+        // Windows
+        for(let j = 0; j < buildingHeight / 30; j++) {
+          for(let k = 0; k < 3; k++) {
+            if(Math.random() > 0.3) {
+              const colors = ['#00ffff', '#ff00ff', '#ffff00', '#00ff00'];
+              ctxOff.fillStyle = colors[Math.floor(Math.random() * colors.length)];
+              ctxOff.shadowColor = ctxOff.fillStyle;
+              ctxOff.shadowBlur = 5;
+              ctxOff.fillRect(buildingX + 10 + k * 20, 900 - buildingHeight + j * 30 + 10, 12, 15);
+            }
+          }
+        }
+        ctxOff.shadowBlur = 0;
+      }
+      break;
+
+    case 'cyber_grid':
+      // Digital grid pattern
+      const gradCG = ctxOff.createLinearGradient(0, 0, 0, 900);
+      gradCG.addColorStop(0, '#000033');
+      gradCG.addColorStop(1, '#001a4d');
+      ctxOff.fillStyle = gradCG;
+      ctxOff.fillRect(0, 0, 1600, 900);
+
+      // Grid lines
+      ctxOff.strokeStyle = 'rgba(0, 255, 255, 0.3)';
+      ctxOff.lineWidth = 2;
+
+      // Vertical lines
+      for(let x = 0; x < 1600; x += 80) {
+        ctxOff.beginPath();
+        ctxOff.moveTo(x, 0);
+        ctxOff.lineTo(x, 900);
+        ctxOff.stroke();
+      }
+
+      // Horizontal lines with perspective
+      for(let y = 0; y < 900; y += 60) {
+        const alpha = 0.1 + (y / 900) * 0.4;
+        ctxOff.strokeStyle = `rgba(0, 255, 255, ${alpha})`;
+        ctxOff.beginPath();
+        ctxOff.moveTo(0, y);
+        ctxOff.lineTo(1600, y);
+        ctxOff.stroke();
+      }
+
+      // Glowing nodes at intersections
+      for(let x = 0; x < 1600; x += 240) {
+        for(let y = 300; y < 900; y += 180) {
+          ctxOff.fillStyle = '#00ffff';
+          ctxOff.shadowColor = '#00ffff';
+          ctxOff.shadowBlur = 20;
+          ctxOff.beginPath();
+          ctxOff.arc(x, y, 4, 0, Math.PI * 2);
+          ctxOff.fill();
+        }
+      }
+      ctxOff.shadowBlur = 0;
+      break;
+
+    case 'digital_ocean':
+      // Digital ocean waves
+      const gradDO = ctxOff.createLinearGradient(0, 0, 0, 900);
+      gradDO.addColorStop(0, '#001a33');
+      gradDO.addColorStop(1, '#004d66');
+      ctxOff.fillStyle = gradDO;
+      ctxOff.fillRect(0, 0, 1600, 900);
+
+      // Glowing waves
+      for(let i = 0; i < 8; i++) {
+        ctxOff.strokeStyle = `rgba(0, 255, 255, ${0.3 - i * 0.03})`;
+        ctxOff.lineWidth = 3;
+        ctxOff.shadowColor = '#00ffff';
+        ctxOff.shadowBlur = 15;
+        ctxOff.beginPath();
+        for(let x = 0; x < 1600; x += 10) {
+          const y = 600 + i * 40 + Math.sin(x * 0.01 + i * 0.5) * 30;
+          if(x === 0) ctxOff.moveTo(x, y);
+          else ctxOff.lineTo(x, y);
+        }
+        ctxOff.stroke();
+      }
+      ctxOff.shadowBlur = 0;
+      break;
+
+    case 'matrix_rain':
+      // Matrix-style background
+      ctxOff.fillStyle = '#000011';
+      ctxOff.fillRect(0, 0, 1600, 900);
+
+      // Digital rain effect
+      ctxOff.font = '20px monospace';
+      const chars = '01アイウエオカキクケコサシスセソ';
+      for(let i = 0; i < 50; i++) {
+        const x = Math.random() * 1600;
+        const charCount = 15 + Math.random() * 20;
+        for(let j = 0; j < charCount; j++) {
+          const y = j * 25;
+          const alpha = (charCount - j) / charCount * 0.5;
+          ctxOff.fillStyle = `rgba(0, 255, 150, ${alpha})`;
+          ctxOff.shadowColor = '#00ff88';
+          ctxOff.shadowBlur = 10;
+          ctxOff.fillText(chars[Math.floor(Math.random() * chars.length)], x, y);
+        }
+      }
+      ctxOff.shadowBlur = 0;
+      break;
+
+    case 'synthwave':
+      // Synthwave sunset
+      const gradSW = ctxOff.createLinearGradient(0, 0, 0, 900);
+      gradSW.addColorStop(0, '#2d0052');
+      gradSW.addColorStop(0.4, '#ff0080');
+      gradSW.addColorStop(0.7, '#ff8c00');
+      gradSW.addColorStop(1, '#ffff00');
+      ctxOff.fillStyle = gradSW;
+      ctxOff.fillRect(0, 0, 1600, 900);
+
+      // Sun
+      const sunGrad = ctxOff.createRadialGradient(800, 300, 0, 800, 300, 200);
+      sunGrad.addColorStop(0, '#ffff00');
+      sunGrad.addColorStop(0.5, '#ff00ff');
+      sunGrad.addColorStop(1, 'transparent');
+      ctxOff.fillStyle = sunGrad;
+      ctxOff.beginPath();
+      ctxOff.arc(800, 300, 200, 0, Math.PI * 2);
+      ctxOff.fill();
+
+      // Grid floor
+      ctxOff.strokeStyle = '#ff00ff';
+      ctxOff.lineWidth = 2;
+      for(let i = 0; i < 20; i++) {
+        const y = 500 + i * 25;
+        const scale = 1 - (i * 0.035);
+        const width = 1600 * scale;
+        const offset = (1600 - width) / 2;
+        ctxOff.beginPath();
+        ctxOff.moveTo(offset, y);
+        ctxOff.lineTo(offset + width, y);
+        ctxOff.stroke();
+      }
+
+      for(let i = 0; i < 30; i++) {
+        ctxOff.beginPath();
+        ctxOff.moveTo(800 + i * 50, 500);
+        ctxOff.lineTo(800 + i * 80, 900);
+        ctxOff.stroke();
+
+        ctxOff.beginPath();
+        ctxOff.moveTo(800 - i * 50, 500);
+        ctxOff.lineTo(800 - i * 80, 900);
+        ctxOff.stroke();
+      }
+      break;
+
+    case 'space_nebula':
+      // Space nebula
+      ctxOff.fillStyle = '#000011';
+      ctxOff.fillRect(0, 0, 1600, 900);
+
+      // Nebula clouds
+      for(let i = 0; i < 5; i++) {
+        const x = Math.random() * 1600;
+        const y = Math.random() * 900;
+        const radius = 200 + Math.random() * 300;
+        const nebGrad = ctxOff.createRadialGradient(x, y, 0, x, y, radius);
+        const colors = [
+          ['rgba(138, 43, 226, 0.3)', 'transparent'],
+          ['rgba(0, 191, 255, 0.3)', 'transparent'],
+          ['rgba(255, 0, 128, 0.3)', 'transparent']
+        ];
+        const colorPair = colors[Math.floor(Math.random() * colors.length)];
+        nebGrad.addColorStop(0, colorPair[0]);
+        nebGrad.addColorStop(1, colorPair[1]);
+        ctxOff.fillStyle = nebGrad;
+        ctxOff.beginPath();
+        ctxOff.arc(x, y, radius, 0, Math.PI * 2);
+        ctxOff.fill();
+      }
+
+      // Stars
+      for(let i = 0; i < 400; i++) {
+        const size = Math.random() * 2;
+        ctxOff.fillStyle = size > 1.5 ? '#00ffff' : 'white';
+        ctxOff.shadowColor = ctxOff.fillStyle;
+        ctxOff.shadowBlur = size * 3;
+        ctxOff.beginPath();
+        ctxOff.arc(Math.random() * 1600, Math.random() * 900, size, 0, Math.PI * 2);
+        ctxOff.fill();
+      }
+      ctxOff.shadowBlur = 0;
+      break;
+
+    default:
+      ctxOff.fillStyle = '#000011';
+      ctxOff.fillRect(0, 0, 1600, 900);
+  }
+  return c;
+}
+
+function loadBackdropImages(cb) {
+  loadedBackdrops = 0;
+  backdropNames.forEach(name => {
+    const c = createBackdropCanvas(name);
+    const img = new Image();
+    img.onload = () => {
+      loadedBackdrops++;
+      if(loadedBackdrops === backdropNames.length) cb();
+    };
+    img.src = c.toDataURL();
+    backdrops[name] = img;
+  });
+}
+
+function selectRandomBackdrop() {
+  currentBackdropName = backdropNames[Math.floor(Math.random() * backdropNames.length)];
+}
+
+// Game variables
+let gameRunning = true, paused = false, score = 0, wave = 1, health = 100, time = 0, foodEaten = 0, levelComplete = false;
+let speedBoost = 1, speedBoostTimer = 0;
+let jellySnake = [], snakeDirection = {x: 1, y: 0}, targetDirection = {x: 1, y: 0};
+let bullets = [], enemies = [], food = [], powerUps = [], particles = [], trail = [];
+let shooting = false, lastShot = 0, touchIndicator = {x: 0, y: 0, active: false};
+let stars = [];
+let maxLength = 5;
+let screenShake = 0;
+let chromatic = 0;
+
+// Enhanced particle system
+for(let i = 0; i < 400; i++) {
+  stars.push({
+    x: Math.random() * 1600,
+    y: Math.random() * 900,
+    size: 0.5 + Math.random() * 2.5,
+    speed: 0.3 + Math.random() * 1.2,
+    twinkle: Math.random() * Math.PI * 2,
+    brightness: 0.5 + Math.random() * 0.5
+  });
+}
+
+function initSnake() {
+  jellySnake = [];
+  for(let i = 0; i < 5; i++) {
+    jellySnake.push({
+      x: 700 - i * 30,
+      y: 450,
+      targetX: 700 - i * 30,
+      targetY: 450,
+      wobble: Math.random() * Math.PI * 2,
+      elasticity: 0.75 + Math.random() * 0.25,
+      size: 22 - i * 0.8,
+      pulse: Math.random() * Math.PI * 2
+    });
+  }
+}
+initSnake();
+
+// Input handling
+const keys = {};
+document.addEventListener('keydown', e => {
+  keys[e.key.toLowerCase()] = true;
+  if(e.key === 'p' || e.key === 'P') togglePause();
+  if(e.key === ' ' || e.key === '0' || e.key === 'Enter') shooting = true;
+});
+document.addEventListener('keyup', e => {
+  keys[e.key.toLowerCase()] = false;
+  if(e.key === ' ' || e.key === '0' || e.key === 'Enter') shooting = false;
+});
+canvas.addEventListener('mousemove', e => {
+  const r = canvas.getBoundingClientRect();
+  const cX = r.width / 2, cY = r.height / 2;
+  const mx = e.clientX - r.left - cX;
+  const my = e.clientY - r.top - cY;
+  const dist = Math.sqrt(mx * mx + my * my);
+  if(dist > 30) {
+    targetDirection.x = mx / dist;
+    targetDirection.y = my / dist;
+  }
+});
+canvas.addEventListener('mousedown', () => shooting = true);
+canvas.addEventListener('mouseup', () => shooting = false);
+
+canvas.addEventListener('touchstart', handleTouch, {passive: false});
+canvas.addEventListener('touchmove', handleTouch, {passive: false});
+canvas.addEventListener('touchend', handleTouchEnd, {passive: false});
+
+function handleTouch(e) {
+  e.preventDefault();
+  if(e.touches.length > 0) {
+    const rect = canvas.getBoundingClientRect();
+    const cX = rect.left + rect.width / 2;
+    const cY = rect.top + rect.height / 2;
+    const t = e.touches[0];
+    const mx = t.clientX - cX;
+    const my = t.clientY - cY;
+    const dist = Math.sqrt(mx * mx + my * my);
+    if(dist > 30) {
+      targetDirection.x = mx / dist;
+      targetDirection.y = my / dist;
+      touchIndicator.x = t.clientX - rect.left;
+      touchIndicator.y = t.clientY - rect.top;
+      touchIndicator.active = true;
+    }
+  }
+  shooting = e.touches.length >= 2;
+  if('vibrate' in navigator && shooting) navigator.vibrate(50);
+}
+
+function handleTouchEnd(e) {
+  e.preventDefault();
+  shooting = e.touches.length >= 2;
+  if(e.touches.length === 0) touchIndicator.active = false;
+}
+
+class JellyBullet {
+  constructor(x, y, dx, dy) {
+    this.x = x;
+    this.y = y;
+    this.vx = dx * 12;
+    this.vy = dy * 12;
+    this.life = 120;
+    this.size = 8;
+    this.wobble = Math.random() * Math.PI * 2;
+    this.trail = [];
+  }
+
+  update() {
+    this.trail.push({x: this.x, y: this.y, life: 10});
+    this.trail = this.trail.filter(t => t.life-- > 0);
+
+    this.x += this.vx;
+    this.y += this.vy;
+    this.life--;
+    this.wobble += 0.4;
+    this.size = 8 + Math.sin(this.wobble) * 2;
+    return this.life > 0 && this.x > -50 && this.x < 1650 && this.y > -50 && this.y < 950;
+  }
+
+  draw() {
+    const alpha = Math.min(1, this.life / 20);
+
+    // Trail
+    this.trail.forEach((t, i) => {
+      const trailAlpha = (t.life / 10) * alpha * 0.4;
+      const trailSize = this.size * (t.life / 10);
+      ctx.fillStyle = `rgba(0, 255, 255, ${trailAlpha})`;
+      ctx.shadowColor = '#00ffff';
+      ctx.shadowBlur = trailSize * 2;
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, trailSize, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Main bullet
+    const grad = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, this.size * 2);
+    grad.addColorStop(0, `rgba(255, 255, 255, ${alpha})`);
+    grad.addColorStop(0.3, `rgba(0, 255, 255, ${alpha})`);
+    grad.addColorStop(1, `rgba(0, 150, 255, ${alpha * 0.2})`);
+    ctx.fillStyle = grad;
+    ctx.shadowColor = '#00ffff';
+    ctx.shadowBlur = this.size * 3;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Core glow
+    ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.9})`;
+    ctx.shadowBlur = this.size * 2;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.size * 0.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+  }
+}
+
+class JellyEnemy {
+  constructor(x, y) {
+    this.x = x;
+    this.y = y;
+    this.vx = (Math.random() - 0.5) * 3;
+    this.vy = (Math.random() - 0.5) * 3;
+    this.health = 20 + wave * 5;
+    this.maxHealth = this.health;
+    this.size = 18 + Math.random() * 12;
+    this.wobble = Math.random() * Math.PI * 2;
+    this.hue = Math.random() * 60 + 280;
+    this.shootTimer = Math.random() * 60;
+    this.pulse = 0;
+  }
+
+  update() {
+    const head = jellySnake[0];
+    const dx = head.x - this.x;
+    const dy = head.y - this.y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+
+    if(dist > 10) {
+      this.vx += (dx / dist) * 0.35;
+      this.vy += (dy / dist) * 0.35;
+    }
+
+    this.vx *= 0.97;
+    this.vy *= 0.97;
+    this.x += this.vx;
+    this.y += this.vy;
+
+    if(this.x < 0 || this.x > 1600) this.vx *= -1;
+    if(this.y < 0 || this.y > 900) this.vy *= -1;
+
+    this.wobble += 0.25;
+    this.pulse += 0.1;
+    this.shootTimer--;
+
+    if(this.shootTimer <= 0 && dist < 450) {
+      this.shootTimer = 35 + Math.random() * 45;
+      enemies.push(new EnemyBullet(this.x, this.y, dx / dist, dy / dist));
+    }
+  }
+
+  draw() {
+    const wobbleSize = this.size + Math.sin(this.wobble) * 4;
+    const pulseGlow = 15 + Math.sin(this.pulse) * 8;
+
+    // Outer glow
+    const outerGrad = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, wobbleSize * 2);
+    outerGrad.addColorStop(0, `hsla(${this.hue}, 100%, 70%, 0.6)`);
+    outerGrad.addColorStop(1, 'transparent');
+    ctx.fillStyle = outerGrad;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, wobbleSize * 1.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Main body
+    const grad = ctx.createRadialGradient(this.x - 5, this.y - 5, 0, this.x, this.y, wobbleSize);
+    grad.addColorStop(0, `hsl(${this.hue}, 100%, 80%)`);
+    grad.addColorStop(0.5, `hsl(${this.hue}, 100%, 60%)`);
+    grad.addColorStop(1, `hsl(${this.hue}, 100%, 40%)`);
+    ctx.fillStyle = grad;
+    ctx.shadowColor = `hsl(${this.hue}, 100%, 60%)`;
+    ctx.shadowBlur = pulseGlow;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, wobbleSize, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Highlight
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+    ctx.shadowBlur = 5;
+    ctx.beginPath();
+    ctx.arc(this.x - wobbleSize * 0.3, this.y - wobbleSize * 0.3, wobbleSize * 0.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+
+    // Health bar
+    if(this.health < this.maxHealth) {
+      const barWidth = this.size * 2;
+      const barHeight = 5;
+      const barY = this.y - this.size - 15;
+
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+      ctx.fillRect(this.x - barWidth / 2, barY, barWidth, barHeight);
+
+      const healthGrad = ctx.createLinearGradient(this.x - barWidth / 2, barY, this.x + barWidth / 2, barY);
+      healthGrad.addColorStop(0, '#ff0000');
+      healthGrad.addColorStop(0.5, '#ffff00');
+      healthGrad.addColorStop(1, '#00ff00');
+      ctx.fillStyle = healthGrad;
+      ctx.shadowColor = '#00ffff';
+      ctx.shadowBlur = 5;
+      ctx.fillRect(this.x - barWidth / 2, barY, (this.health / this.maxHealth) * barWidth, barHeight);
+      ctx.shadowBlur = 0;
+    }
+  }
+
+  takeDamage(damage) {
+    this.health -= damage;
+    screenShake = 5;
+    chromatic = 5;
+    createJellyParticles(this.x, this.y, `hsl(${this.hue}, 100%, 60%)`);
+    return this.health <= 0;
+  }
+}
+
+class EnemyBullet {
+  constructor(x, y, dx, dy) {
+    this.x = x;
+    this.y = y;
+    this.vx = dx * 6;
+    this.vy = dy * 6;
+    this.life = 180;
+    this.size = 6;
+    this.pulse = 0;
+  }
+
+  update() {
+    this.x += this.vx;
+    this.y += this.vy;
+    this.life--;
+    this.pulse += 0.3;
+    return this.life > 0 && this.x > -50 && this.x < 1650 && this.y > -50 && this.y < 950;
+  }
+
+  draw() {
+    const pulseSize = this.size + Math.sin(this.pulse) * 2;
+
+    // Glow
+    ctx.fillStyle = 'rgba(255, 0, 100, 0.3)';
+    ctx.shadowColor = '#ff0080';
+    ctx.shadowBlur = 20;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, pulseSize * 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Core
+    const grad = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, pulseSize);
+    grad.addColorStop(0, '#ffffff');
+    grad.addColorStop(0.4, '#ff0080');
+    grad.addColorStop(1, '#ff0000');
+    ctx.fillStyle = grad;
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, pulseSize, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+  }
+}
+
+class JellyFood {
+  constructor(x, y) {
+    this.x = x;
+    this.y = y;
+    this.size = 15;
+    this.wobble = Math.random() * Math.PI * 2;
+    this.pulseSpeed = 0.12 + Math.random() * 0.08;
+    this.rotation = 0;
+    this.hue = 100 + Math.random() * 80;
+  }
+
+  update() {
+    this.wobble += this.pulseSpeed;
+    this.rotation += 0.05;
+    this.size = 15 + Math.sin(this.wobble) * 4;
+  }
+
+  draw() {
+    const pulseGlow = 20 + Math.sin(this.wobble * 2) * 10;
+
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.rotate(this.rotation);
+
+    // Outer glow
+    const outerGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, this.size * 2.5);
+    outerGrad.addColorStop(0, `hsla(${this.hue}, 100%, 60%, 0.4)`);
+    outerGrad.addColorStop(1, 'transparent');
+    ctx.fillStyle = outerGrad;
+    ctx.shadowColor = `hsl(${this.hue}, 100%, 60%)`;
+    ctx.shadowBlur = pulseGlow;
+    ctx.beginPath();
+    ctx.arc(0, 0, this.size * 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Main body
+    const grad = ctx.createRadialGradient(-3, -3, 0, 0, 0, this.size);
+    grad.addColorStop(0, `hsl(${this.hue}, 100%, 80%)`);
+    grad.addColorStop(0.6, `hsl(${this.hue}, 100%, 60%)`);
+    grad.addColorStop(1, `hsl(${this.hue}, 100%, 40%)`);
+    ctx.fillStyle = grad;
+    ctx.shadowBlur = 15;
+    ctx.beginPath();
+    ctx.arc(0, 0, this.size, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Sparkle
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.arc(-this.size * 0.3, -this.size * 0.3, this.size * 0.25, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+    ctx.shadowBlur = 0;
+  }
+}
+
+class PowerUp {
+  constructor(x, y, type) {
+    this.x = x;
+    this.y = y;
+    this.type = type || ['health', 'speed', 'shield'][Math.floor(Math.random() * 3)];
+    this.size = 18;
+    this.rotation = 0;
+    this.life = 600;
+    this.pulse = 0;
+    this.float = 0;
+  }
+
+  update() {
+    this.rotation += 0.08;
+    this.pulse += 0.15;
+    this.float += 0.1;
+    this.life--;
+    this.size = 18 + Math.sin(this.pulse) * 3;
+    this.y += Math.sin(this.float) * 0.3;
+    return this.life > 0;
+  }
+
+  draw() {
+    const floatY = Math.sin(this.float) * 5;
+    const glowSize = 30 + Math.sin(this.pulse * 2) * 10;
+
+    ctx.save();
+    ctx.translate(this.x, this.y + floatY);
+    ctx.rotate(this.rotation);
+
+    // Glow
+    let color;
+    switch(this.type) {
+      case 'health': color = '#00ff88'; break;
+      case 'speed': color = '#ffff00'; break;
+      case 'shield': color = '#00ffff'; break;
+    }
+
+    const glowGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, glowSize);
+    glowGrad.addColorStop(0, color + '88');
+    glowGrad.addColorStop(1, 'transparent');
+    ctx.fillStyle = glowGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, glowSize, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 20;
+
+    switch(this.type) {
+      case 'health':
+        ctx.fillStyle = color;
+        ctx.fillRect(-10, -3, 20, 6);
+        ctx.fillRect(-3, -10, 6, 20);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(-10, -3, 20, 6);
+        ctx.strokeRect(-3, -10, 6, 20);
+        break;
+
+      case 'speed':
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(-12, 0);
+        ctx.lineTo(12, -10);
+        ctx.lineTo(12, 10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        break;
+
+      case 'shield':
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, 0, 12, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = color + '44';
+        ctx.fill();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 8, 0, Math.PI * 2);
+        ctx.stroke();
+        break;
+    }
+
+    ctx.restore();
+    ctx.shadowBlur = 0;
+  }
+}
+
+function createJellyParticles(x, y, color) {
+  for(let i = 0; i < 15; i++) {
+    particles.push({
+      x: x,
+      y: y,
+      vx: (Math.random() - 0.5) * 10,
+      vy: (Math.random() - 0.5) * 10,
+      size: 3 + Math.random() * 6,
+      life: 40 + Math.random() * 30,
+      maxLife: 70,
+      color: color,
+      decay: 0.96,
+      glow: 10 + Math.random() * 10
+    });
+  }
+}
+
+function createElectricParticles(x, y) {
+  for(let i = 0; i < 20; i++) {
+    particles.push({
+      x: x,
+      y: y,
+      vx: (Math.random() - 0.5) * 15,
+      vy: (Math.random() - 0.5) * 15,
+      size: 2 + Math.random() * 4,
+      life: 20 + Math.random() * 20,
+      maxLife: 40,
+      color: '#00ffff',
+      decay: 0.92,
+      glow: 15 + Math.random() * 15
+    });
+  }
+}
+
+function updateJellySnake() {
+  const lerpFactor = 0.12;
+  snakeDirection.x += (targetDirection.x - snakeDirection.x) * lerpFactor;
+  snakeDirection.y += (targetDirection.y - snakeDirection.y) * lerpFactor;
+
+  const mag = Math.sqrt(snakeDirection.x * snakeDirection.x + snakeDirection.y * snakeDirection.y);
+  if(mag > 0) {
+    snakeDirection.x /= mag;
+    snakeDirection.y /= mag;
+  }
+
+  if(keys.w || keys.arrowup) { targetDirection.x = 0; targetDirection.y = -1; }
+  if(keys.s || keys.arrowdown) { targetDirection.x = 0; targetDirection.y = 1; }
+  if(keys.a || keys.arrowleft) { targetDirection.x = -1; targetDirection.y = 0; }
+  if(keys.d || keys.arrowright) { targetDirection.x = 1; targetDirection.y = 0; }
+
+  const speed = 3.5 * speedBoost;
+
+  if(jellySnake[0]) {
+    jellySnake[0].x += snakeDirection.x * speed;
+    jellySnake[0].y += snakeDirection.y * speed;
+
+    if(jellySnake[0].x < 0) jellySnake[0].x = 1600;
+    if(jellySnake[0].x > 1600) jellySnake[0].x = 0;
+    if(jellySnake[0].y < 0) jellySnake[0].y = 900;
+    if(jellySnake[0].y > 900) jellySnake[0].y = 0;
+  }
+
+  for(let i = 1; i < jellySnake.length; i++) {
+    const prev = jellySnake[i - 1];
+    const curr = jellySnake[i];
+
+    const dx = prev.x - curr.x;
+    const dy = prev.y - curr.y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+
+    if(dist > 28) {
+      curr.targetX = prev.x - (dx / dist) * 28;
+      curr.targetY = prev.y - (dy / dist) * 28;
+    }
+
+    curr.x += (curr.targetX - curr.x) * curr.elasticity;
+    curr.y += (curr.targetY - curr.y) * curr.elasticity;
+    curr.wobble += 0.18;
+    curr.pulse += 0.1;
+  }
+
+  if(jellySnake[0] && time % 2 === 0) {
+    trail.push({
+      x: jellySnake[0].x,
+      y: jellySnake[0].y,
+      life: 25,
+      size: 10
+    });
+  }
+
+  if(speedBoostTimer > 0) {
+    speedBoostTimer--;
+    if(speedBoostTimer <= 0) speedBoost = 1;
+  }
+}
+
+function updateShooting() {
+  if(shooting && time - lastShot > 6) {
+    bullets.push(new JellyBullet(
+      jellySnake[0].x,
+      jellySnake[0].y,
+      snakeDirection.x,
+      snakeDirection.y
+    ));
+    lastShot = time;
+    createElectricParticles(jellySnake[0].x, jellySnake[0].y);
+    screenShake = 2;
+  }
+}
+
+function updateEnemies() {
+  if(time % (160 - wave * 8) === 0 && enemies.filter(e => !(e instanceof EnemyBullet)).length < 4 + wave) {
+    const side = Math.floor(Math.random() * 4);
+    let x, y;
+    switch(side) {
+      case 0: x = Math.random() * 1600; y = 0; break;
+      case 1: x = 1600; y = Math.random() * 900; break;
+      case 2: x = Math.random() * 1600; y = 900; break;
+      case 3: x = 0; y = Math.random() * 900; break;
+    }
+    enemies.push(new JellyEnemy(x, y));
+  }
+
+  enemies.forEach((enemy, i) => {
+    enemy.update();
+
+    if(enemy instanceof JellyEnemy) {
+      jellySnake.forEach(segment => {
+        const dx = enemy.x - segment.x;
+        const dy = enemy.y - segment.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if(dist < enemy.size + segment.size) {
+          health -= 5;
+          enemies.splice(i, 1);
+          screenShake = 8;
+          chromatic = 8;
+          createJellyParticles(enemy.x, enemy.y, '#ff0000');
+        }
+      });
+    } else if(enemy instanceof EnemyBullet) {
+      jellySnake.forEach(segment => {
+        const dx = enemy.x - segment.x;
+        const dy = enemy.y - segment.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if(dist < enemy.size + segment.size) {
+          health -= 2;
+          enemies.splice(i, 1);
+          screenShake = 4;
+          createElectricParticles(enemy.x, enemy.y);
+        }
+      });
+    }
+  });
+
+  enemies = enemies.filter(enemy => {
+    if(enemy instanceof JellyEnemy) return enemy.health > 0;
+    return enemy.update();
+  });
+}
+
+function updateFood() {
+  if(food.length < 2 - foodEaten) {
+    food.push(new JellyFood(
+      50 + Math.random() * (1600 - 100),
+      50 + Math.random() * (900 - 100)
+    ));
+  }
+
+  food.forEach((f, i) => {
+    f.update();
+
+    const dx = f.x - jellySnake[0].x;
+    const dy = f.y - jellySnake[0].y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if(dist < f.size + jellySnake[0].size) {
+      food.splice(i, 1);
+      foodEaten++;
+      score += 100;
+      health = Math.min(100, health + 10);
+
+      if(jellySnake.length < 10) {
+        const lastSegment = jellySnake[jellySnake.length - 1];
+        jellySnake.push({
+          x: lastSegment.x - 30,
+          y: lastSegment.y,
+          targetX: lastSegment.x - 30,
+          targetY: lastSegment.y,
+          wobble: Math.random() * Math.PI * 2,
+          elasticity: 0.75 + Math.random() * 0.25,
+          size: 22 - jellySnake.length * 0.8,
+          pulse: Math.random() * Math.PI * 2
+        });
+        maxLength = Math.max(maxLength, jellySnake.length);
+      }
+
+      createJellyParticles(f.x, f.y, `hsl(${f.hue}, 100%, 60%)`);
+
+      if(foodEaten >= 2) {
+        levelComplete = true;
+      }
+    }
+  });
+}
+
+function updatePowerUps() {
+  if(Math.random() < 0.0015) {
+    powerUps.push(new PowerUp(
+      50 + Math.random() * (1600 - 100),
+      50 + Math.random() * (900 - 100)
+    ));
+  }
+
+  powerUps.forEach((p, i) => {
+    if(!p.update()) {
+      powerUps.splice(i, 1);
+      return;
+    }
+
+    const dx = p.x - jellySnake[0].x;
+    const dy = p.y - jellySnake[0].y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if(dist < p.size + jellySnake[0].size) {
+      powerUps.splice(i, 1);
+
+      switch(p.type) {
+        case 'health':
+          health = Math.min(100, health + 25);
+          break;
+        case 'speed':
+          speedBoost = 1.5;
+          speedBoostTimer = 300;
+          break;
+        case 'shield':
+          health = Math.min(100, health + 15);
+          break;
+      }
+
+      createElectricParticles(p.x, p.y);
+      score += 50;
+    }
+  });
+}
+
+function updateParticles() {
+  particles.forEach((p, i) => {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vx *= p.decay;
+    p.vy *= p.decay;
+    p.life--;
+    p.size *= 0.97;
+
+    if(p.life <= 0 || p.size < 0.5) {
+      particles.splice(i, 1);
+    }
+  });
+
+  trail.forEach((t, i) => {
+    t.life--;
+    t.size *= 0.94;
+    if(t.life <= 0) {
+      trail.splice(i, 1);
+    }
+  });
+}
+
+function draw() {
+  ctx.save();
+
+  // Screen shake effect
+  if(screenShake > 0) {
+    ctx.translate(
+      (Math.random() - 0.5) * screenShake,
+      (Math.random() - 0.5) * screenShake
+    );
+    screenShake *= 0.9;
+    if(screenShake < 0.1) screenShake = 0;
+  }
+
+  // Draw backdrop
+  if(currentBackdropName && backdrops[currentBackdropName]) {
+    ctx.drawImage(backdrops[currentBackdropName], 0, 0, 1600, 900);
+  }
+
+  // Vignette effect
+  const vignette = ctx.createRadialGradient(800, 450, 300, 800, 450, 1000);
+  vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  vignette.addColorStop(1, 'rgba(0, 0, 0, 0.5)');
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, 1600, 900);
+
+  // Enhanced stars
+  stars.forEach(star => {
+    star.twinkle += 0.05;
+    const twinkleBright = star.brightness + Math.sin(star.twinkle) * 0.3;
+    ctx.globalAlpha = twinkleBright;
+    ctx.fillStyle = star.size > 2 ? '#00ffff' : 'white';
+    ctx.shadowColor = ctx.fillStyle;
+    ctx.shadowBlur = star.size * 2;
+    ctx.beginPath();
+    ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+  ctx.shadowBlur = 0;
+
+  // Trail with enhanced glow
+  trail.forEach(t => {
+    const alpha = (t.life / 25) * 0.5;
+    const grad = ctx.createRadialGradient(t.x, t.y, 0, t.x, t.y, t.size * 2);
+    grad.addColorStop(0, `rgba(0, 255, 255, ${alpha})`);
+    grad.addColorStop(1, 'transparent');
+    ctx.fillStyle = grad;
+    ctx.shadowColor = '#00ffff';
+    ctx.shadowBlur = t.size * 2;
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, t.size, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.shadowBlur = 0;
+
+  // Jelly snake with enhanced effects
+  jellySnake.forEach((segment, i) => {
+    const wobbleSize = segment.size + Math.sin(segment.wobble + time * 0.1) * 2.5;
+    const pulseGlow = 20 + Math.sin(segment.pulse) * 10;
+    const hue = 180 + i * 8;
+    const brightness = i === 0 ? 70 : 55;
+
+    // Outer glow
+    const outerGrad = ctx.createRadialGradient(segment.x, segment.y, 0, segment.x, segment.y, wobbleSize * 2.5);
+    outerGrad.addColorStop(0, `hsla(${hue}, 100%, ${brightness}%, 0.5)`);
+    outerGrad.addColorStop(1, 'transparent');
+    ctx.fillStyle = outerGrad;
+    ctx.beginPath();
+    ctx.arc(segment.x, segment.y, wobbleSize * 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Main body gradient
+    const grad = ctx.createRadialGradient(
+      segment.x - wobbleSize * 0.3,
+      segment.y - wobbleSize * 0.3,
+      0,
+      segment.x,
+      segment.y,
+      wobbleSize * 1.2
+    );
+    grad.addColorStop(0, `hsl(${hue}, 100%, 85%)`);
+    grad.addColorStop(0.4, `hsl(${hue}, 100%, ${brightness}%)`);
+    grad.addColorStop(1, `hsl(${hue}, 100%, 35%)`);
+
+    ctx.fillStyle = grad;
+    ctx.shadowColor = `hsl(${hue}, 100%, 70%)`;
+    ctx.shadowBlur = pulseGlow;
+
+    ctx.beginPath();
+    ctx.arc(segment.x, segment.y, wobbleSize, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Glossy highlight
+    ctx.shadowBlur = 0;
+    const highlightGrad = ctx.createRadialGradient(
+      segment.x - wobbleSize * 0.4,
+      segment.y - wobbleSize * 0.4,
+      0,
+      segment.x - wobbleSize * 0.2,
+      segment.y - wobbleSize * 0.2,
+      wobbleSize * 0.6
+    );
+    highlightGrad.addColorStop(0, 'rgba(255, 255, 255, 0.7)');
+    highlightGrad.addColorStop(1, 'transparent');
+    ctx.fillStyle = highlightGrad;
+    ctx.beginPath();
+    ctx.arc(segment.x - wobbleSize * 0.3, segment.y - wobbleSize * 0.3, wobbleSize * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Head details
+    if(i === 0) {
+      // Eyes
+      const eyeOffset = 10;
+      const eyeSize = 6;
+
+      // Eye glow
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+      ctx.shadowColor = '#ffffff';
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(segment.x - eyeOffset, segment.y - eyeOffset, eyeSize, 0, Math.PI * 2);
+      ctx.arc(segment.x + eyeOffset, segment.y - eyeOffset, eyeSize, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Eye pupils
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#000033';
+      ctx.beginPath();
+      ctx.arc(segment.x - eyeOffset, segment.y - eyeOffset, eyeSize * 0.5, 0, Math.PI * 2);
+      ctx.arc(segment.x + eyeOffset, segment.y - eyeOffset, eyeSize * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Eye shine
+      ctx.fillStyle = 'white';
+      ctx.beginPath();
+      ctx.arc(segment.x - eyeOffset + 2, segment.y - eyeOffset - 2, 2, 0, Math.PI * 2);
+      ctx.arc(segment.x + eyeOffset + 2, segment.y - eyeOffset - 2, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+  ctx.shadowBlur = 0;
+
+  // Draw bullets
+  bullets.forEach(bullet => bullet.draw());
+
+  // Draw enemies
+  enemies.forEach(enemy => enemy.draw());
+
+  // Draw food
+  food.forEach(f => f.draw());
+
+  // Draw power-ups
+  powerUps.forEach(p => p.draw());
+
+  // Draw particles with enhanced effects
+  particles.forEach(p => {
+    const alpha = p.life / p.maxLife;
+    ctx.shadowColor = p.color;
+    ctx.shadowBlur = p.glow * alpha;
+
+    const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 2);
+    if(p.color.startsWith('hsl')) {
+      grad.addColorStop(0, p.color.replace('hsl', 'hsla').replace(')', `, ${alpha})`));
+      grad.addColorStop(1, 'transparent');
+    } else {
+      const r = parseInt(p.color.slice(1, 3), 16);
+      const g = parseInt(p.color.slice(3, 5), 16);
+      const b = parseInt(p.color.slice(5, 7), 16);
+      grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${alpha})`);
+      grad.addColorStop(1, 'transparent');
+    }
+
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.shadowBlur = 0;
+
+  // Touch indicator
+  if(touchIndicator.active) {
+    ctx.strokeStyle = 'rgba(0, 255, 255, 0.6)';
+    ctx.lineWidth = 4;
+    ctx.shadowColor = '#00ffff';
+    ctx.shadowBlur = 15;
+    ctx.beginPath();
+    ctx.arc(touchIndicator.x, touchIndicator.y, 35, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+
+  // Level complete overlay
+  if(levelComplete) {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+    ctx.fillRect(0, 0, 1600, 900);
+
+    ctx.fillStyle = '#00ffff';
+    ctx.font = 'bold 72px Orbitron';
+    ctx.textAlign = 'center';
+    ctx.shadowColor = '#00ffff';
+    ctx.shadowBlur = 30;
+    ctx.fillText('LEVEL COMPLETE!', 800, 400);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '32px Orbitron';
+    ctx.shadowBlur = 20;
+    ctx.fillText('Preparing next wave...', 800, 470);
+    ctx.shadowBlur = 0;
+  }
+
+  // Paused overlay
+  if(paused) {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+    ctx.fillRect(0, 0, 1600, 900);
+
+    ctx.fillStyle = '#00ffff';
+    ctx.font = 'bold 96px Orbitron';
+    ctx.textAlign = 'center';
+    ctx.shadowColor = '#00ffff';
+    ctx.shadowBlur = 40;
+    ctx.fillText('PAUSED', 800, 480);
+    ctx.shadowBlur = 0;
+  }
+
+  ctx.restore();
+
+  // Chromatic aberration effect
+  if(chromatic > 0) {
+    chromatic *= 0.9;
+    if(chromatic < 0.1) chromatic = 0;
+  }
+}
+
+function updateGame() {
+  if(!gameRunning) return;
+
+  if(!paused) {
+    time++;
+
+    updateJellySnake();
+    updateShooting();
+    updateEnemies();
+    updateFood();
+    updatePowerUps();
+    updateParticles();
+
+    bullets = bullets.filter(bullet => {
+      if(!bullet.update()) return false;
+
+      let hit = false;
+      enemies.forEach((enemy, ei) => {
+        if(enemy instanceof JellyEnemy && !hit) {
+          const dx = bullet.x - enemy.x;
+          const dy = bullet.y - enemy.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if(dist < bullet.size + enemy.size) {
+            if(enemy.takeDamage(10)) {
+              enemies.splice(ei, 1);
+              score += 200;
+
+              if(Math.random() < 0.35) {
+                powerUps.push(new PowerUp(enemy.x, enemy.y));
+              }
+            }
+            hit = true;
+          }
+        }
+      });
+
+      return !hit;
+    });
+
+    if(health <= 0) {
+      gameOver();
+      return;
+    }
+
+    if(levelComplete) {
+      setTimeout(nextLevel, 2000);
+    }
+  }
+
+  // Update UI
+  document.getElementById('score').textContent = score;
+  document.getElementById('foodEaten').textContent = foodEaten;
+  document.getElementById('bodyParts').textContent = jellySnake.length;
+  document.getElementById('wave').textContent = wave;
+  document.getElementById('healthBar').style.width = Math.max(0, health) + '%';
+
+  // Render
+  ctx.clearRect(0, 0, 1600, 900);
+  draw();
+
+  requestAnimationFrame(updateGame);
+}
+
+function togglePause() {
+  paused = !paused;
+}
+
+function gameOver() {
+  gameRunning = false;
+  document.getElementById('finalScore').textContent = score;
+  document.getElementById('maxLength').textContent = maxLength;
+  document.getElementById('gameOver').style.display = 'block';
+}
+
+function restartGame() {
+  gameRunning = true;
+  paused = false;
+  score = 0;
+  wave = 1;
+  health = 100;
+  time = 0;
+  foodEaten = 0;
+  levelComplete = false;
+  speedBoost = 1;
+  speedBoostTimer = 0;
+  maxLength = 5;
+  screenShake = 0;
+  chromatic = 0;
+
+  bullets = [];
+  enemies = [];
+  food = [];
+  powerUps = [];
+  particles = [];
+  trail = [];
+
+  initSnake();
+
+  document.getElementById('gameOver').style.display = 'none';
+
+  selectRandomBackdrop();
+
+  updateGame();
+}
+
+function nextLevel() {
+  wave++;
+  foodEaten = 0;
+  levelComplete = false;
+
+  // Show wave indicator
+  const waveIndicator = document.getElementById('waveIndicator');
+  waveIndicator.textContent = `WAVE ${wave}`;
+  waveIndicator.style.animation = 'waveAnnounce 2s ease-out';
+  setTimeout(() => {
+    waveIndicator.style.animation = '';
+  }, 2000);
+
+  enemies = enemies.filter(e => !(e instanceof JellyEnemy));
+  bullets = [];
+
+  health = Math.min(100, health + 20);
+
+  selectRandomBackdrop();
+
+  score += wave * 500;
+}
+
+// Start the game
+loadBackdropImages(() => {
+  selectRandomBackdrop();
+  updateGame();
+});
+</script>
+</body>
+</html>
